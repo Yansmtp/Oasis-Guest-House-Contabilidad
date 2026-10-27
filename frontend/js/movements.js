@@ -198,7 +198,7 @@ function renderMovementsTable() {
             <td class="cell-compact">${formatDate(movement.date)}</td>
             <td class="cell-compact">
                 <span class="status-badge ${movement.status === 'REVERSED' ? 'status-inactive' : (movement.type === 'ENTRADA' ? 'status-active' : 'status-inactive')}">
-                    ${movement.status === 'REVERSED' ? 'Anulado · ' : ''}${movement.type === 'ENTRADA' ? 'Entrada' : 'Salida'}
+                    ${movement.status === 'REVERSED' ? 'Anulado · ' : ''}${movement.isDirectPurchase ? 'Compra directa' : (movement.type === 'ENTRADA' ? 'Entrada' : 'Salida')}
                 </span>
             </td>
             <td class="cell-text">${escapeHtml(movement.documentNumber || 'N/A')}</td>
@@ -248,14 +248,15 @@ function clearMovementFilters() {
 }
 
 // Mostrar modal para movimiento
-async function showMovementModal(type) {
+async function showMovementModal(type, isDirectPurchase = false) {
     resetForm('movement-form');
     movementDetails = [];
     
     document.getElementById('movement-modal-title').textContent = 
-        type === 'ENTRADA' ? 'Nueva Entrada' : 'Nueva Salida';
+        type === 'ENTRADA' ? 'Nueva Entrada' : (isDirectPurchase ? 'Compra para consumo directo' : 'Nueva Salida');
     
     document.getElementById('movement-type').value = type;
+    document.getElementById('movement-is-direct-purchase').value = isDirectPurchase ? 'true' : 'false';
     const stamp = document.querySelector('#movement-date-display span');
     if (stamp) stamp.textContent = 'Se asignará con la hora exacta al guardar';
     await refreshMovementCurrencyRates();
@@ -275,13 +276,13 @@ async function showMovementModal(type) {
         document.getElementById('movement-cost-center-section').style.display = 'block';
         document.getElementById('movement-cost-center').setAttribute('required', 'required');
         document.getElementById('movement-client').removeAttribute('required');
-        document.getElementById('movement-currency-row').style.display = 'none';
-        movementCurrencyCode = 'USD';
-        movementCurrencyRate = 1;
+        document.getElementById('movement-currency-row').style.display = isDirectPurchase ? 'flex' : 'none';
+        if (isDirectPurchase) await loadCurrenciesForMovement();
+        else { movementCurrencyCode = 'USD'; movementCurrencyRate = 1; }
         await loadCostCentersForMovement('movement-cost-center');
     }
 
-    await prepareCounterpartForMovement(type);
+    await prepareCounterpartForMovement(type, isDirectPurchase);
 
     renderMovementDetails();
     showModal('movement-modal');
@@ -445,7 +446,8 @@ async function saveQuickProductFromMovement() {
         movementProducts.push(created);
 
         const movementType = document.getElementById('movement-type').value;
-        const defaultUnitCost = movementType === 'ENTRADA' && movementCurrencyCode !== 'USD'
+        const directPurchase = document.getElementById('movement-is-direct-purchase')?.value === 'true';
+        const defaultUnitCost = (movementType === 'ENTRADA' || directPurchase) && movementCurrencyCode !== 'USD'
             ? (parseNumberSafe(created.unitCost || 0) / (movementCurrencyRate || 1))
             : parseNumberSafe(created.unitCost || 0);
 
@@ -550,7 +552,8 @@ function selectProduct(productId) {
     if (movementModal) movementModal.style.display = 'flex';
 
     const movementType = document.getElementById('movement-type').value;
-    const defaultUnitCost = movementType === 'ENTRADA' && movementCurrencyCode !== 'USD'
+    const isDirectPurchase = document.getElementById('movement-is-direct-purchase')?.value === 'true';
+    const defaultUnitCost = (movementType === 'ENTRADA' || isDirectPurchase) && movementCurrencyCode !== 'USD'
         ? (parseNumberSafe(product.unitCost) / (movementCurrencyRate || 1))
         : parseNumberSafe(product.unitCost);
 
@@ -605,15 +608,16 @@ function renderMovementDetails(options = {}) {
     
     let total = 0;
     const movementType = document.getElementById('movement-type').value;
-        const currencyCode = movementType === 'ENTRADA' ? (document.getElementById('movement-currency')?.value || 'USD') : 'USD';
-        const rateAtTransaction = movementType === 'ENTRADA' ? movementCurrencyRate : 1;
+    const isDirectPurchase = document.getElementById('movement-is-direct-purchase')?.value === 'true';
+    const currencyCode = movementType === 'ENTRADA' || isDirectPurchase ? (document.getElementById('movement-currency')?.value || 'USD') : 'USD';
+    const rateAtTransaction = movementType === 'ENTRADA' || isDirectPurchase ? movementCurrencyRate : 1;
     
     const compact = typeof isCompactListView === 'function' && isCompactListView();
 
     movementDetails.forEach((detail, index) => {
         const row = document.createElement('tr');
         row.dataset.detailIndex = String(index);
-        if (movementType === 'SALIDA') {
+        if (movementType === 'SALIDA' && !isDirectPurchase) {
             detail.unitCost = parseNumberSafe(detail.product?.unitCost || detail.unitCost);
         }
         const detailTotal = (parseNumberSafe(detail.quantity) || 0) * (parseNumberSafe(detail.unitCost) || 0);
@@ -636,7 +640,7 @@ function renderMovementDetails(options = {}) {
                                 <label class="detail-field">
                                     <span>Costo unit.</span>
                                     <input type="number" class="form-control" value="${detail.unitCost}" min="0" step="0.01"
-                                           ${movementType === 'SALIDA' ? 'disabled' : ''}
+                                           ${movementType === 'SALIDA' && !isDirectPurchase ? 'disabled' : ''}
                                            onchange="updateMovementDetail(${index}, 'unitCost', this.value)">
                                 </label>
                             </div>
@@ -712,6 +716,7 @@ function removeMovementDetail(index) {
 // Guardar movimiento
 async function saveMovement() {
     const type = document.getElementById('movement-type').value;
+    const isDirectPurchase = document.getElementById('movement-is-direct-purchase')?.value === 'true';
     const documentNumber = document.getElementById('movement-document').value;
     let description = document.getElementById('movement-description').value.trim();
     const isAdjustment = !!document.getElementById('movement-adjustment')?.checked;
@@ -754,7 +759,7 @@ async function saveMovement() {
     }
     
     // Validar stock para salidas
-    if (type === 'SALIDA') {
+    if (type === 'SALIDA' && !isDirectPurchase) {
         for (const detail of movementDetails) {
             if (detail.quantity > (detail.product?.stock || 0)) {
                 showAlert(`Stock insuficiente para ${detail.product?.name || 'N/A'}. Stock actual: ${detail.product?.stock || 0}`, 'error');
@@ -768,11 +773,12 @@ async function saveMovement() {
         documentNumber: documentNumber || undefined,
         description: description || undefined,
         isAdjustment,
+        isDirectPurchase,
         clientId: clientId ? parseInt(clientId) : undefined,
         costCenterId: costCenterId ? parseInt(costCenterId) : undefined,
         counterpartAccountId: counterpartAccountId ? parseInt(counterpartAccountId) : undefined,
-        currencyCode: type === 'ENTRADA' ? (document.getElementById('movement-currency')?.value || 'USD') : undefined,
-        rateAtTransaction: type === 'ENTRADA' ? movementCurrencyRate : 1,
+        currencyCode: type === 'ENTRADA' || isDirectPurchase ? (document.getElementById('movement-currency')?.value || 'USD') : undefined,
+        rateAtTransaction: type === 'ENTRADA' || isDirectPurchase ? movementCurrencyRate : 1,
         details: movementDetails.map(detail => ({
             productId: detail.productId,
             quantity: parseFloat(detail.quantity) || 0,
@@ -1109,7 +1115,7 @@ async function printVoucher(id) {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Voucher ${voucher.type === 'ENTRADA' ? 'Entrada' : 'Salida'} - ${voucher.id}</title>
+                    <title>Voucher ${voucher.isDirectPurchase ? 'Compra directa' : (voucher.type === 'ENTRADA' ? 'Entrada' : 'Salida')} - ${voucher.id}</title>
                     <link rel="stylesheet" href="css/print.css">
                     <style>
                         body { font-family: Arial, sans-serif; margin: 20mm; }
@@ -1208,7 +1214,7 @@ async function rejectMovement(id) {
 
 // Crear HTML del voucher
 function createVoucherHTML(voucher, logoUrl = null) {
-    const typeText = voucher.type === 'ENTRADA' ? 'ENTRADA DE PRODUCTOS' : 'SALIDA DE PRODUCTOS';
+    const typeText = voucher.isDirectPurchase ? 'COMPRA PARA CONSUMO DIRECTO' : (voucher.type === 'ENTRADA' ? 'ENTRADA DE PRODUCTOS' : 'SALIDA DE PRODUCTOS');
     const entity = voucher.type === 'ENTRADA' ? 'Proveedor' : 'Centro de Costo';
     const entityName = voucher.type === 'ENTRADA' 
         ? (voucher.client?.name || 'N/A')
@@ -1337,7 +1343,7 @@ async function loadRecentMovements() {
                 <td class="cell-compact">${formatDate(movement.date)}</td>
                 <td class="cell-compact">
                     <span class="status-badge ${movement.type === 'ENTRADA' ? 'status-active' : 'status-inactive'}">
-                        ${movement.type === 'ENTRADA' ? 'Entrada' : 'Salida'}
+                        ${movement.isDirectPurchase ? 'Compra directa' : (movement.type === 'ENTRADA' ? 'Entrada' : 'Salida')}
                     </span>
                 </td>
                 <td class="cell-text">${escapeHtml(movement.documentNumber || 'N/A')}</td>

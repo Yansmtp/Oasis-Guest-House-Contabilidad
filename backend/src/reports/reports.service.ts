@@ -223,7 +223,7 @@ export class ReportsService {
       details.addRow({
         idx: idx + 1,
         date: this.formatDate(m.date),
-        type: m.type === 'ENTRADA' ? 'Entrada' : 'Salida',
+        type: m.isDirectPurchase ? 'Compra directa' : (m.type === 'ENTRADA' ? 'Entrada' : 'Salida'),
         document: m.documentNumber || '',
         party,
         products: productsText,
@@ -309,7 +309,7 @@ export class ReportsService {
           details.addRow({
             idx: idx + 1,
             date: this.formatDate(m.date),
-            type: m.type === 'ENTRADA' ? 'Entrada' : 'Salida',
+            type: m.isDirectPurchase ? 'Compra directa' : (m.type === 'ENTRADA' ? 'Entrada' : 'Salida'),
             document: m.documentNumber || '',
             party,
             products: productsText,
@@ -377,7 +377,7 @@ export class ReportsService {
         : (movement.costCenter?.name || 'N/A');
 
       ws.getCell(`B${row}`).value = movement.documentNumber || '';
-      ws.getCell(`C${row}`).value = `${movement.type === 'ENTRADA' ? 'Entrada' : 'Salida'} - ${party}`;
+      ws.getCell(`C${row}`).value = `${movement.isDirectPurchase ? 'Compra directa' : (movement.type === 'ENTRADA' ? 'Entrada' : 'Salida')} - ${party}`;
       ws.getCell(`E${row}`).value = 1;
       ws.getCell(`F${row}`).value = total;
       ws.getCell(`G${row}`).value = total;
@@ -554,6 +554,7 @@ export class ReportsService {
       where: {
         movement: {
           type: MovementType.SALIDA,
+          isDirectPurchase: false,
           status: MovementStatus.POSTED,
           date: {
             gte: startDate,

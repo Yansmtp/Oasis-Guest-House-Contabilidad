@@ -195,6 +195,9 @@ export class MovementsService {
     if (!createMovementDto.clientId && !createMovementDto.costCenterId) {
       throw new BadRequestException('Debe especificar un cliente o un centro de costo');
     }
+    if (createMovementDto.isDirectPurchase && (createMovementDto.type !== MovementType.SALIDA || !createMovementDto.costCenterId)) {
+      throw new BadRequestException('La compra para consumo directo requiere un centro de costo y tipo SALIDA');
+    }
 
     if (!createMovementDto.details || createMovementDto.details.length === 0) {
       throw new BadRequestException('Debe agregar al menos un producto');
@@ -214,7 +217,7 @@ export class MovementsService {
         orderBy: { id: 'asc' },
         select: { accountingCutoverAt: true },
       });
-      if (!requiresApproval && company?.accountingCutoverAt && !createMovementDto.counterpartAccountId) {
+      if (!requiresApproval && company?.accountingCutoverAt && !createMovementDto.isDirectPurchase && !createMovementDto.counterpartAccountId) {
         throw new BadRequestException('Seleccione la cuenta contable de contrapartida para este movimiento');
       }
       // Determinar moneda y tasa al momento de la transacción
@@ -223,7 +226,7 @@ export class MovementsService {
         || 'USD';
       currencyCode = String(currencyCode).toUpperCase();
 
-      if (createMovementDto.type === MovementType.SALIDA) {
+      if (createMovementDto.type === MovementType.SALIDA && !createMovementDto.isDirectPurchase) {
         currencyCode = 'USD';
       }
 
@@ -299,7 +302,7 @@ export class MovementsService {
           throw new BadRequestException(`El producto ${product.name} está inactivo`);
         }
 
-        if (!requiresApproval && isHelpCenter && !this.isProductFromLogosMission(product)) {
+        if (!createMovementDto.isDirectPurchase && !requiresApproval && isHelpCenter && !this.isProductFromLogosMission(product)) {
           if (!createMovementDto.adminPassword) {
             throw new BadRequestException(
               `El producto ${product.name} no proviene de Logos Misión y requiere contraseña de administrador para forzar la salida.`
@@ -310,7 +313,7 @@ export class MovementsService {
 
         // Validar stock para salidas
         const unitCostInput = toNum(detailDto.unitCost);
-        const unitCostToUse = createMovementDto.type === MovementType.SALIDA
+        const unitCostToUse = createMovementDto.type === MovementType.SALIDA && !createMovementDto.isDirectPurchase
           ? toNum(product.unitCost)
           : unitCostInput;
 
@@ -328,7 +331,9 @@ export class MovementsService {
         });
 
         // Actualizar stock del producto
-        if (requiresApproval) {
+        if (createMovementDto.isDirectPurchase) {
+          // Una compra de consumo inmediato nunca forma parte del stock de almacén.
+        } else if (requiresApproval) {
           if (createMovementDto.type === MovementType.SALIDA && toNum(product.stock) < detailDto.quantity) {
             throw new BadRequestException(
               `Stock insuficiente para ${product.name}. Stock actual: ${toNum(product.stock)}, requerido: ${detailDto.quantity}`
@@ -368,7 +373,7 @@ export class MovementsService {
         details.push(detail);
       }
 
-      if (!requiresApproval && company?.accountingCutoverAt) {
+      if (!requiresApproval && company?.accountingCutoverAt && !createMovementDto.isDirectPurchase) {
         await this.accountingService.postInventoryMovement(tx, {
           movementId: movement.id,
           actorId: userId,
@@ -522,9 +527,10 @@ export class MovementsService {
 
     for (const movement of movements) {
       const isEntry = movement.type === MovementType.ENTRADA;
+      const affectsStock = !movement.isDirectPurchase;
       
-      if (isEntry) summary.totalEntries++;
-      else summary.totalExits++;
+      if (affectsStock && isEntry) summary.totalEntries++;
+      else if (affectsStock) summary.totalExits++;
 
       for (const detail of movement.details) {
         const productId = detail.productId;
@@ -532,8 +538,8 @@ export class MovementsService {
         const valueBase = await convertToTarget(movement, value);
         movementTotals.set(movement.id, (movementTotals.get(movement.id) || 0) + valueBase);
 
-        if (isEntry) summary.totalEntriesValue += valueBase;
-        else summary.totalExitsValue += valueBase;
+        if (affectsStock && isEntry) summary.totalEntriesValue += valueBase;
+        else if (affectsStock) summary.totalExitsValue += valueBase;
 
         if (!summary.products[productId]) {
           summary.products[productId] = {
@@ -545,10 +551,10 @@ export class MovementsService {
           };
         }
 
-        if (isEntry) {
+        if (affectsStock && isEntry) {
           summary.products[productId].entries += toNum(detail.quantity);
           summary.products[productId].entriesValue += valueBase;
-        } else {
+        } else if (affectsStock) {
           summary.products[productId].exits += toNum(detail.quantity);
           summary.products[productId].exitsValue += valueBase;
         }
@@ -583,6 +589,7 @@ export class MovementsService {
     const voucher = {
       id: movement.id,
       type: movement.type,
+      isDirectPurchase: movement.isDirectPurchase,
       date: movement.date,
       documentNumber: movement.documentNumber,
       description: movement.description,
@@ -628,7 +635,7 @@ export class MovementsService {
         orderBy: { id: 'asc' },
         select: { accountingCutoverAt: true },
       });
-      if (company?.accountingCutoverAt && !movement.counterpartAccountId) {
+      if (company?.accountingCutoverAt && !movement.isDirectPurchase && !movement.counterpartAccountId) {
         throw new BadRequestException('El movimiento requiere una cuenta contable de contrapartida antes de aprobarse');
       }
       const details = [];
@@ -637,7 +644,9 @@ export class MovementsService {
         if (!product || !product.isActive) {
           throw new BadRequestException(`El producto ${detail.productId} no existe o está inactivo`);
         }
-        if (movement.type === MovementType.ENTRADA) {
+        if (movement.isDirectPurchase) {
+          // La compra directa se registra en el centro de costo sin alterar existencias.
+        } else if (movement.type === MovementType.ENTRADA) {
           const qty = toNum(detail.quantity);
           const currentStock = toNum(product.stock);
           const currentCost = toNum(product.unitCost);
@@ -662,7 +671,7 @@ export class MovementsService {
         details.push(detail);
       }
 
-      if (company?.accountingCutoverAt) {
+      if (company?.accountingCutoverAt && !movement.isDirectPurchase) {
         await this.accountingService.postInventoryMovement(tx, {
           movementId: movement.id,
           actorId: reviewerId,
@@ -741,7 +750,9 @@ export class MovementsService {
       for (const detail of movement.details) {
         affectedProductIds.add(detail.productId);
         const qty = detail.quantity;
-        if (movement.type === MovementType.ENTRADA) {
+        if (movement.isDirectPurchase) {
+          // No hay existencias de almacén que reponer al revertir una compra directa.
+        } else if (movement.type === MovementType.ENTRADA) {
           const updated = await tx.product.updateMany({
             where: { id: detail.productId, stock: { gte: qty } },
             data: { stock: { decrement: qty } },
@@ -767,6 +778,7 @@ export class MovementsService {
           clientId: movement.clientId,
           costCenterId: movement.costCenterId,
           counterpartAccountId: movement.counterpartAccountId,
+          isDirectPurchase: movement.isDirectPurchase,
           userId: actorId,
           reviewedById: actorId,
           reviewedAt: new Date(),
@@ -803,7 +815,7 @@ export class MovementsService {
         throw new BadRequestException('El movimiento fue revertido por otra operación; actualiza la lista');
       }
 
-      if (movement.type === MovementType.ENTRADA && affectedProductIds.size > 0) {
+      if (movement.type === MovementType.ENTRADA && !movement.isDirectPurchase && affectedProductIds.size > 0) {
         for (const productId of affectedProductIds) {
           const entries = await tx.movementDetail.findMany({
             where: {

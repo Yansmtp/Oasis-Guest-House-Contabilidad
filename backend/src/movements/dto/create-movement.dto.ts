@@ -46,6 +46,10 @@ export class CreateMovementDto {
   @IsOptional()
   counterpartAccountId?: number;
 
+  @IsBoolean()
+  @IsOptional()
+  isDirectPurchase?: boolean;
+
   @IsString()
   @IsOptional()
   adminPassword?: string;

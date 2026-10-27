@@ -289,6 +289,9 @@
                             <button class="btn btn-warning movement-create-only" onclick="showMovementModal('SALIDA')">
                                 <i class="fas fa-arrow-up"></i> Nueva Salida
                             </button>
+                            <button class="btn btn-secondary movement-create-only" onclick="showMovementModal('SALIDA', true)">
+                                <i class="fas fa-utensils"></i> Compra para cocina
+                            </button>
                         </div>
                     </div>
 
@@ -1037,6 +1040,7 @@
                 <div class="movement-form-scroll" id="movement-form-scroll">
                 <form id="movement-form">
                     <input type="hidden" id="movement-type">
+                    <input type="hidden" id="movement-is-direct-purchase" value="false">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">

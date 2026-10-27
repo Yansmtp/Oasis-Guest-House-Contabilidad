@@ -1,0 +1,2 @@
+ALTER TABLE "Movement"
+ADD COLUMN "isDirectPurchase" BOOLEAN NOT NULL DEFAULT false;

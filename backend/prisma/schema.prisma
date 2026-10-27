@@ -126,6 +126,7 @@ model Movement {
   costCenter    CostCenter?     @relation(fields: [costCenterId], references: [id])
   counterpartAccountId Int?
   counterpartAccount Account?   @relation("MovementCounterpartAccount", fields: [counterpartAccountId], references: [id], onDelete: Restrict)
+  isDirectPurchase Boolean @default(false)
   userId        Int
   user          User            @relation(fields: [userId], references: [id])
   reviewedById  Int?

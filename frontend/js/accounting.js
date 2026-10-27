@@ -987,11 +987,18 @@ async function submitInventoryOpening() {
 }
 
 // ---------- Contrapartida en movimientos (usado desde movements.js) ----------
-async function prepareCounterpartForMovement(movementType) {
+async function prepareCounterpartForMovement(movementType, isDirectPurchase = false) {
     const section = document.getElementById('movement-counterpart-section');
     const select = document.getElementById('movement-counterpart');
     const hint = document.getElementById('movement-counterpart-hint');
     if (!section || !select) return;
+
+    if (isDirectPurchase) {
+        section.style.display = 'none';
+        select.required = false;
+        select.value = '';
+        return;
+    }
 
     try {
         if (!accountingCompanyContext) await refreshAccountingContext();
