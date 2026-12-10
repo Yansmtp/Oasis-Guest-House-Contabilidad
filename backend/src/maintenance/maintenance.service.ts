@@ -7,8 +7,8 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { execFile } from 'child_process';
-import { existsSync, mkdirSync, statSync } from 'fs';
-import { isAbsolute, join, resolve } from 'path';
+import { existsSync, lstatSync, mkdirSync, realpathSync } from 'fs';
+import { isAbsolute, join, relative, resolve, sep } from 'path';
 import { resolveUploadsRoot } from '../shared/utils/uploads-root';
 
 @Injectable()
@@ -142,16 +142,25 @@ export class MaintenanceService implements OnModuleInit, OnModuleDestroy {
   }
 
   async restore(backupPath: string) {
-    if (!backupPath || !backupPath.trim() || !existsSync(backupPath) || !statSync(backupPath).isFile()) {
-      throw new InternalServerErrorException('Debe indicar la ruta de un archivo de respaldo existente');
+    const backupDir = resolve(this.getDefaultBackupDir());
+    const requestedPath = resolve(backupDir, backupPath || '');
+    const relativePath = relative(backupDir, requestedPath);
+    if (
+      !backupPath || !backupPath.trim() || relativePath === '' || relativePath === '..' ||
+      relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath) ||
+      !existsSync(requestedPath) || !lstatSync(requestedPath).isFile() ||
+      !relativePath.toLowerCase().endsWith('.dump') ||
+      !realpathSync(requestedPath).startsWith(`${realpathSync(backupDir)}${sep}`)
+    ) {
+      throw new InternalServerErrorException('Debe indicar un archivo .dump dentro del directorio de respaldos');
     }
     const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
     if (!databaseUrl) throw new InternalServerErrorException('Falta configurar DATABASE_URL');
     const command = process.env.PG_RESTORE_PATH || 'pg_restore';
     const output = await this.runPostgresTool(command, [
-      '--clean', '--if-exists', '--no-owner', '--no-acl', `--dbname=${databaseUrl}`, backupPath.trim(),
+      '--clean', '--if-exists', '--no-owner', '--no-acl', `--dbname=${databaseUrl}`, requestedPath,
     ], databaseUrl);
-    return { ok: true, output, path: backupPath };
+    return { ok: true, output, path: requestedPath };
   }
 
   async reset() {

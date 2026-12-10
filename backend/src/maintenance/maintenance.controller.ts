@@ -19,7 +19,10 @@ export class MaintenanceController {
   }
 
   @Post('restore')
-  restore(@Body() body: { backupPath?: string; backupDir?: string }) {
+  restore(@Body() body: { backupPath?: string; backupDir?: string; confirm?: string }) {
+    if (body?.confirm !== 'RESTORE') {
+      return { ok: false, message: 'Confirmación requerida: envíe confirm=RESTORE' };
+    }
     return this.maintenanceService.restore(body?.backupPath || body?.backupDir || '');
   }
 
