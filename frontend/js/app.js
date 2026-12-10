@@ -29,6 +29,7 @@ function showSection(sectionId) {
     if (section) {
         section.style.display = 'block';
         setActiveMenu(sectionId);
+        refreshResponsiveTableNavigation(section);
         
         // Cargar datos según la sección
         switch (sectionId) {
@@ -165,6 +166,9 @@ function initApp() {
     
     if (typeof initCompactListResponsive === 'function') {
         initCompactListResponsive();
+    }
+    if (typeof initResponsiveTableNavigation === 'function') {
+        initResponsiveTableNavigation();
     }
 
     // Mostrar dashboard por defecto

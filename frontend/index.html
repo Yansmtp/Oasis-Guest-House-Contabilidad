@@ -17,10 +17,10 @@
                 <img src="img/logo.png" alt="Oasis Guest House" class="brand-logo" data-logo-bg="light">
                 <span class="navbar-brand-text">Oasis Guest House</span>
             </a>
-            <a href="#" class="nav-link nav-link-home active" data-section="dashboard">
+            <a href="#" class="nav-link nav-link-home active" data-section="dashboard" aria-current="page">
                 <i class="fas fa-home"></i><span class="nav-link-text">Inicio</span>
             </a>
-            <button class="navbar-toggle" onclick="toggleNavbar()" aria-label="Abrir menú">
+            <button class="navbar-toggle" onclick="toggleNavbar()" aria-label="Abrir menú" aria-controls="navbar-menu" aria-expanded="false">
                 <i class="fas fa-bars"></i>
             </button>
             <div class="navbar-menu" id="navbar-menu">
@@ -129,7 +129,7 @@
         </div>
 
         <!-- Main Content -->
-        <div id="main-content" style="display: none;">
+        <main id="main-content" style="display: none;">
             <!-- Dashboard Section -->
             <section id="dashboard" class="section">
                 <div class="container">
@@ -449,47 +449,41 @@
             <!-- Reports Section -->
             <section id="reports" class="section" style="display: none;">
                 <div class="container">
-                    <h1><i class="fas fa-chart-bar"></i> Reportes</h1>
+                    <div class="section-header">
+                        <h1><i class="fas fa-chart-bar"></i> Reportes</h1>
+                    </div>
                     
                     <div class="row">
                         <div class="col-md-4">
-                            <div class="card report-card" onclick="showStockReport()">
-                                <div class="card-body text-center">
-                                    <i class="fas fa-boxes fa-3x text-primary"></i>
-                                    <h3>Reporte de Stock</h3>
-                                    <p>Inventario actual y productos bajo stock</p>
-                                </div>
-                            </div>
+                            <button type="button" class="card report-card" onclick="showStockReport()">
+                                <i class="fas fa-boxes fa-3x text-primary" aria-hidden="true"></i>
+                                <span class="report-card-title" role="heading" aria-level="3">Reporte de Stock</span>
+                                <span class="report-card-description">Inventario actual y productos bajo stock</span>
+                            </button>
                         </div>
                         
                         <div class="col-md-4 warehouse-hidden">
-                            <div class="card report-card" onclick="showMovementsReport()">
-                                <div class="card-body text-center">
-                                    <i class="fas fa-exchange-alt fa-3x text-success"></i>
-                                    <h3>Reporte de Movimientos</h3>
-                                    <p>Entradas y salidas por período</p>
-                                </div>
-                            </div>
+                            <button type="button" class="card report-card" onclick="showMovementsReport()">
+                                <i class="fas fa-exchange-alt fa-3x text-success" aria-hidden="true"></i>
+                                <span class="report-card-title" role="heading" aria-level="3">Reporte de Movimientos</span>
+                                <span class="report-card-description">Entradas y salidas por período</span>
+                            </button>
                         </div>
                         
                         <div class="col-md-4">
-                            <div class="card report-card" onclick="showStockForecast()">
-                                <div class="card-body text-center">
-                                    <i class="fas fa-chart-line fa-3x text-info"></i>
-                                    <h3>Pronóstico de Stock</h3>
-                                    <p>Estimación de días de stock restante por producto</p>
-                                </div>
-                            </div>
+                            <button type="button" class="card report-card" onclick="showStockForecast()">
+                                <i class="fas fa-chart-line fa-3x text-info" aria-hidden="true"></i>
+                                <span class="report-card-title" role="heading" aria-level="3">Pronóstico de Stock</span>
+                                <span class="report-card-description">Estimación de días de stock restante por producto</span>
+                            </button>
                         </div>
                         
                         <div class="col-md-4 warehouse-hidden">
-                            <div class="card report-card" onclick="showClientReport()">
-                                <div class="card-body text-center">
-                                    <i class="fas fa-users fa-3x text-warning"></i>
-                                    <h3>Reporte por Cliente</h3>
-                                    <p>Movimientos por cliente</p>
-                                </div>
-                            </div>
+                            <button type="button" class="card report-card" onclick="showClientReport()">
+                                <i class="fas fa-users fa-3x text-warning" aria-hidden="true"></i>
+                                <span class="report-card-title" role="heading" aria-level="3">Reporte por Cliente</span>
+                                <span class="report-card-description">Movimientos por cliente</span>
+                            </button>
                         </div>
                     </div>
 
@@ -515,26 +509,26 @@
                         <div class="card-body" id="accounting-status-content"></div>
                     </div>
 
-                    <div class="accounting-tabs" id="accounting-tabs" role="tablist">
-                        <button type="button" class="accounting-tab active" data-tab="journal" onclick="switchAccountingTab('journal')">
+                    <div class="accounting-tabs" id="accounting-tabs" role="tablist" aria-label="Secciones de contabilidad" aria-orientation="horizontal">
+                        <button type="button" class="accounting-tab active" id="accounting-tab-journal" role="tab" aria-selected="true" aria-controls="accounting-panel-journal" tabindex="0" data-tab="journal" onclick="switchAccountingTab('journal')" onkeydown="handleAccountingTabKeydown(event)">
                             <i class="fas fa-book"></i> Asientos
                         </button>
-                        <button type="button" class="accounting-tab" data-tab="accounts" onclick="switchAccountingTab('accounts')">
+                        <button type="button" class="accounting-tab" id="accounting-tab-accounts" role="tab" aria-selected="false" aria-controls="accounting-panel-accounts" tabindex="-1" data-tab="accounts" onclick="switchAccountingTab('accounts')" onkeydown="handleAccountingTabKeydown(event)">
                             <i class="fas fa-sitemap"></i> Cuentas
                         </button>
-                        <button type="button" class="accounting-tab" data-tab="periods" onclick="switchAccountingTab('periods')">
+                        <button type="button" class="accounting-tab" id="accounting-tab-periods" role="tab" aria-selected="false" aria-controls="accounting-panel-periods" tabindex="-1" data-tab="periods" onclick="switchAccountingTab('periods')" onkeydown="handleAccountingTabKeydown(event)">
                             <i class="fas fa-calendar-alt"></i> Períodos
                         </button>
-                        <button type="button" class="accounting-tab" data-tab="trial" onclick="switchAccountingTab('trial')">
+                        <button type="button" class="accounting-tab" id="accounting-tab-trial" role="tab" aria-selected="false" aria-controls="accounting-panel-trial" tabindex="-1" data-tab="trial" onclick="switchAccountingTab('trial')" onkeydown="handleAccountingTabKeydown(event)">
                             <i class="fas fa-balance-scale-right"></i> Balanza
                         </button>
-                        <button type="button" class="accounting-tab" data-tab="opening" onclick="switchAccountingTab('opening')">
+                        <button type="button" class="accounting-tab" id="accounting-tab-opening" role="tab" aria-selected="false" aria-controls="accounting-panel-opening" tabindex="-1" data-tab="opening" onclick="switchAccountingTab('opening')" onkeydown="handleAccountingTabKeydown(event)">
                             <i class="fas fa-lock-open"></i> Apertura
                         </button>
                     </div>
 
                     <!-- Panel: Asientos -->
-                    <div class="card accounting-panel" id="accounting-panel-journal">
+                    <div class="card accounting-panel" id="accounting-panel-journal" role="tabpanel" aria-labelledby="accounting-tab-journal" tabindex="0" aria-hidden="false">
                         <div class="card-header">
                             <h3>Libro Mayor · Asientos</h3>
                         </div>
@@ -589,7 +583,7 @@
                     </div>
 
                     <!-- Panel: Cuentas -->
-                    <div class="card accounting-panel" id="accounting-panel-accounts" style="display: none;">
+                    <div class="card accounting-panel" id="accounting-panel-accounts" role="tabpanel" aria-labelledby="accounting-tab-accounts" tabindex="0" aria-hidden="true" style="display: none;">
                         <div class="card-header">
                             <h3>Plan de Cuentas</h3>
                             <button class="btn btn-primary btn-sm" onclick="openAccountModal()">
@@ -621,7 +615,7 @@
                     </div>
 
                     <!-- Panel: Períodos -->
-                    <div class="card accounting-panel" id="accounting-panel-periods" style="display: none;">
+                    <div class="card accounting-panel" id="accounting-panel-periods" role="tabpanel" aria-labelledby="accounting-tab-periods" tabindex="0" aria-hidden="true" style="display: none;">
                         <div class="card-header">
                             <h3>Períodos Contables</h3>
                             <button class="btn btn-primary btn-sm" onclick="openPeriodModal()">
@@ -648,7 +642,7 @@
                     </div>
 
                     <!-- Panel: Balanza -->
-                    <div class="card accounting-panel" id="accounting-panel-trial" style="display: none;">
+                    <div class="card accounting-panel" id="accounting-panel-trial" role="tabpanel" aria-labelledby="accounting-tab-trial" tabindex="0" aria-hidden="true" style="display: none;">
                         <div class="card-header">
                             <h3>Balanza de Comprobación</h3>
                         </div>
@@ -677,7 +671,7 @@
                     </div>
 
                     <!-- Panel: Apertura -->
-                    <div class="card accounting-panel" id="accounting-panel-opening" style="display: none;">
+                    <div class="card accounting-panel" id="accounting-panel-opening" role="tabpanel" aria-labelledby="accounting-tab-opening" tabindex="0" aria-hidden="true" style="display: none;">
                         <div class="card-header">
                             <h3>Apertura Contable de Inventario</h3>
                         </div>
@@ -953,7 +947,7 @@
                     </div>
                 </div>
             </section>
-        </div>
+        </main>
 
         <!-- Modals -->
         <div id="modal-overlay" class="modal-overlay" onclick="closeModal()"></div>

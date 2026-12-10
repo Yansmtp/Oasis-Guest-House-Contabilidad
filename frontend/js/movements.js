@@ -548,8 +548,7 @@ function selectProduct(productId) {
         if (productModal) productModal.style.display = 'none';
     }
 
-    const movementModal = document.getElementById('movement-modal');
-    if (movementModal) movementModal.style.display = 'flex';
+    showModal('movement-modal');
 
     const movementType = document.getElementById('movement-type').value;
     const isDirectPurchase = document.getElementById('movement-is-direct-purchase')?.value === 'true';

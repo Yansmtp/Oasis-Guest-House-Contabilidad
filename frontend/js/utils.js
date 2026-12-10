@@ -11,6 +11,8 @@ const BRAND_LOGO_ASSETS = {
     default: 'img/logo.png'
 };
 const openModals = [];
+const modalReturnFocus = new Map();
+let responsiveTableHintCounter = 0;
 
 function applyContextBrandLogos(root = document) {
     const logos = root.querySelectorAll('img[data-logo-bg]');
@@ -279,6 +281,83 @@ function isCompactListView() {
     return COMPACT_LIST_MEDIA ? COMPACT_LIST_MEDIA.matches : false;
 }
 
+function refreshResponsiveTableNavigation(root = document) {
+    const wrappers = [];
+    if (root.matches?.('.table-responsive')) wrappers.push(root);
+    if (root.querySelectorAll) wrappers.push(...root.querySelectorAll('.table-responsive'));
+
+    wrappers.forEach((wrap) => {
+        const table = wrap.querySelector('table');
+        const hint = wrap.querySelector('.table-scroll-hint');
+        const compactRows = wrap.querySelector('.table-compact-row');
+        const bodyRows = table ? table.querySelectorAll('tbody tr') : [];
+        const isEmptyState = bodyRows.length === 1 && bodyRows[0].querySelector('td[colspan]');
+        if (table) table.classList.toggle('table-empty-state', !!isEmptyState);
+        const isScrollable = !compactRows && !isEmptyState && table && wrap.scrollWidth > wrap.clientWidth + 1;
+
+        if (!isScrollable) {
+            wrap.classList.remove('is-scrollable');
+            wrap.removeAttribute('tabindex');
+            if (wrap.getAttribute('role') === 'region') wrap.removeAttribute('role');
+            wrap.removeAttribute('aria-label');
+            if (hint) {
+                const describedBy = (wrap.getAttribute('aria-describedby') || '')
+                    .split(/\s+/)
+                    .filter(id => id && id !== hint.id);
+                if (describedBy.length) wrap.setAttribute('aria-describedby', describedBy.join(' '));
+                else wrap.removeAttribute('aria-describedby');
+                hint.remove();
+            }
+            return;
+        }
+
+        wrap.classList.add('is-scrollable');
+        wrap.setAttribute('role', 'region');
+        wrap.setAttribute('tabindex', '0');
+        const title = wrap.closest('.card')?.querySelector('.card-header h3')?.textContent.trim();
+        const label = table.getAttribute('aria-label') || title || table.id.replace(/-/g, ' ') || 'datos';
+        wrap.setAttribute('aria-label', `Tabla desplazable: ${label}`);
+
+        if (!hint) {
+            const scrollHint = document.createElement('span');
+            scrollHint.className = 'table-scroll-hint';
+            scrollHint.id = `table-scroll-hint-${++responsiveTableHintCounter}`;
+            scrollHint.textContent = 'Desliza horizontalmente para ver todas las columnas.';
+            wrap.appendChild(scrollHint);
+        }
+        const currentHint = wrap.querySelector('.table-scroll-hint');
+        const describedBy = (wrap.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(currentHint.id)) describedBy.push(currentHint.id);
+        wrap.setAttribute('aria-describedby', describedBy.join(' '));
+    });
+}
+
+function initResponsiveTableNavigation() {
+    if (window.__responsiveTableNavigationInit) return;
+    window.__responsiveTableNavigationInit = true;
+
+    let updateScheduled = false;
+    const scheduleUpdate = () => {
+        if (updateScheduled) return;
+        updateScheduled = true;
+        window.requestAnimationFrame(() => {
+            updateScheduled = false;
+            refreshResponsiveTableNavigation();
+        });
+    };
+
+    refreshResponsiveTableNavigation();
+    window.addEventListener('resize', scheduleUpdate);
+    if (typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(scheduleUpdate);
+        observer.observe(document.getElementById('main-content') || document.body, {
+            childList: true,
+            characterData: true,
+            subtree: true
+        });
+    }
+}
+
 /** Reportes: scroll horizontal en pantallas pequeñas (sin tarjetas por campo). */
 function refreshResponsiveTables(root) {
     const scope = root && root.querySelectorAll ? root : document;
@@ -291,6 +370,7 @@ function refreshResponsiveTables(root) {
         const wrap = table.closest('.table-responsive');
         if (wrap) wrap.classList.add('table-report-scroll');
     });
+    refreshResponsiveTableNavigation(scope);
 }
 
 function initCompactListResponsive() {
@@ -335,19 +415,29 @@ function initCompactListResponsive() {
 function toggleNavbar() {
     const navbarMenu = document.getElementById('navbar-menu');
     navbarMenu.classList.toggle('show');
-    document.body.classList.toggle('navbar-open', navbarMenu.classList.contains('show'));
+    const isOpen = navbarMenu.classList.contains('show');
+    document.body.classList.toggle('navbar-open', isOpen);
+    const toggle = document.querySelector('.navbar-toggle');
+    toggle?.setAttribute('aria-expanded', String(isOpen));
+    toggle?.setAttribute('aria-label', isOpen ? 'Cerrar menú' : 'Abrir menú');
 }
 
 function closeNavbar() {
     const navbarMenu = document.getElementById('navbar-menu');
     navbarMenu.classList.remove('show');
     document.body.classList.remove('navbar-open');
+    const toggle = document.querySelector('.navbar-toggle');
+    toggle?.setAttribute('aria-expanded', 'false');
+    toggle?.setAttribute('aria-label', 'Abrir menú');
 }
 
 // Marcar item activo del menú
 function setActiveMenu(sectionId) {
     const links = document.querySelectorAll('.nav-link');
-    links.forEach(l => l.classList.remove('active'));
+    links.forEach((link) => {
+        link.classList.remove('active');
+        link.removeAttribute('aria-current');
+    });
 
     // Buscar por data-section
     let activeLink = document.querySelector(`.nav-link[data-section="${sectionId}"]`);
@@ -380,6 +470,7 @@ function setActiveMenu(sectionId) {
 
     if (activeLink) {
         activeLink.classList.add('active');
+        activeLink.setAttribute('aria-current', 'page');
     }
 }
 
@@ -396,41 +487,101 @@ window.isAdmin = isAdmin;
 window.refreshResponsiveTables = refreshResponsiveTables;
 window.isCompactListView = isCompactListView;
 window.initCompactListResponsive = initCompactListResponsive;
+window.initResponsiveTableNavigation = initResponsiveTableNavigation;
 
 // Utilidades de modal
+function getModalFocusableElements(modal) {
+    return Array.from(modal.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(element => element.getClientRects().length > 0);
+}
+
+function focusModal(modal) {
+    const focusableElements = getModalFocusableElements(modal);
+    if (focusableElements.length) {
+        focusableElements[0].focus();
+        return;
+    }
+    modal.setAttribute('tabindex', '-1');
+    modal.focus();
+}
+
 function showModal(modalId) {
     const modal = document.getElementById(modalId);
     const overlay = document.getElementById('modal-overlay');
     if (!modal || !overlay) return;
 
+    if (!modalReturnFocus.has(modalId)) {
+        modalReturnFocus.set(modalId, document.activeElement);
+    }
+    openModals.forEach((openModalId) => {
+        const openModal = document.getElementById(openModalId);
+        if (openModal) {
+            openModal.setAttribute('aria-modal', 'false');
+            openModal.setAttribute('aria-hidden', 'true');
+        }
+    });
     if (!openModals.includes(modalId)) {
         openModals.push(modalId);
     }
 
+    const title = modal.querySelector('.modal-header h3');
+    if (title) {
+        if (!title.id) title.id = `${modalId}-title`;
+        modal.setAttribute('aria-labelledby', title.id);
+        const closeButton = modal.querySelector('.modal-close');
+        if (closeButton && !closeButton.hasAttribute('aria-label')) {
+            closeButton.setAttribute('aria-label', `Cerrar ${title.textContent.trim()}`);
+        }
+    }
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-hidden', 'false');
     overlay.style.display = 'block';
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    focusModal(modal);
 }
 
 function closeModal(modalId = null) {
     const overlay = document.getElementById('modal-overlay');
+    const returnFocusId = modalId || openModals[0];
+    const returnFocus = modalReturnFocus.get(returnFocusId);
 
     if (modalId) {
         const modal = document.getElementById(modalId);
-        if (modal) modal.style.display = 'none';
+        if (modal) {
+            modal.style.display = 'none';
+            modal.setAttribute('aria-modal', 'false');
+            modal.setAttribute('aria-hidden', 'true');
+        }
         const idx = openModals.indexOf(modalId);
         if (idx !== -1) openModals.splice(idx, 1);
+        modalReturnFocus.delete(modalId);
     } else {
-        document.querySelectorAll('.modal').forEach(modal => modal.style.display = 'none');
+        document.querySelectorAll('.modal').forEach((modal) => {
+            modal.style.display = 'none';
+            modal.setAttribute('aria-modal', 'false');
+            modal.setAttribute('aria-hidden', 'true');
+        });
+        modalReturnFocus.clear();
         openModals.length = 0;
     }
 
     if (openModals.length === 0) {
         if (overlay) overlay.style.display = 'none';
         document.body.style.overflow = 'auto';
+        if (returnFocus?.isConnected) returnFocus.focus();
     } else {
         if (overlay) overlay.style.display = 'block';
         document.body.style.overflow = 'hidden';
+        const topModal = document.getElementById(openModals[openModals.length - 1]);
+        if (topModal) {
+            topModal.setAttribute('aria-modal', 'true');
+            topModal.setAttribute('aria-hidden', 'false');
+            if (returnFocus?.isConnected && topModal.contains(returnFocus)) returnFocus.focus();
+            else focusModal(topModal);
+        }
     }
 }
 
@@ -654,8 +805,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Cerrar modal al presionar ESC
     document.addEventListener('keydown', (e) => {
+        const topModalId = openModals[openModals.length - 1];
+        const topModal = topModalId ? document.getElementById(topModalId) : null;
+        if (!topModal || getComputedStyle(topModal).display === 'none') return;
+
         if (e.key === 'Escape') {
-            closeModal();
+            e.preventDefault();
+            closeModal(topModalId);
+            return;
+        }
+
+        if (e.key !== 'Tab') return;
+        const focusableElements = getModalFocusableElements(topModal);
+        if (!focusableElements.length) {
+            e.preventDefault();
+            topModal.focus();
+            return;
+        }
+
+        const first = focusableElements[0];
+        const last = focusableElements[focusableElements.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !topModal.contains(document.activeElement))) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !topModal.contains(document.activeElement))) {
+            e.preventDefault();
+            first.focus();
         }
     });
 

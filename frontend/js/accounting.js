@@ -82,18 +82,59 @@ async function loadAccounting() {
 
 // ---------- Pestañas ----------
 function switchAccountingTab(tab) {
-    document.querySelectorAll('.accounting-tab').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === tab);
+    const tabs = Array.from(document.querySelectorAll('.accounting-tab'));
+    if (!tabs.some(button => button.dataset.tab === tab)) return;
+
+    tabs.forEach(button => {
+        const isSelected = button.dataset.tab === tab;
+        button.classList.toggle('active', isSelected);
+        button.setAttribute('aria-selected', String(isSelected));
+        button.tabIndex = isSelected ? 0 : -1;
     });
     ['journal', 'accounts', 'periods', 'trial', 'opening'].forEach(name => {
         const panel = document.getElementById(`accounting-panel-${name}`);
-        if (panel) panel.style.display = name === tab ? 'block' : 'none';
+        if (panel) {
+            const isSelected = name === tab;
+            panel.style.display = isSelected ? 'block' : 'none';
+            panel.setAttribute('aria-hidden', String(!isSelected));
+        }
     });
+    const activePanel = document.getElementById(`accounting-panel-${tab}`);
+    if (activePanel) refreshResponsiveTableNavigation(activePanel);
 
     if (tab === 'journal') loadJournalEntries();
     if (tab === 'accounts') renderAccountsTable();
     if (tab === 'periods') renderPeriodsTable();
     if (tab === 'opening') loadInventoryOpeningPanel();
+}
+
+function handleAccountingTabKeydown(event) {
+    const tabs = Array.from(document.querySelectorAll('.accounting-tab'));
+    const currentIndex = tabs.indexOf(event.currentTarget);
+    if (currentIndex < 0 || !tabs.length) return;
+
+    let nextIndex = currentIndex;
+    switch (event.key) {
+        case 'ArrowRight':
+            nextIndex = (currentIndex + 1) % tabs.length;
+            break;
+        case 'ArrowLeft':
+            nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+            break;
+        case 'Home':
+            nextIndex = 0;
+            break;
+        case 'End':
+            nextIndex = tabs.length - 1;
+            break;
+        default:
+            return;
+    }
+
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    switchAccountingTab(nextTab.dataset.tab);
+    nextTab.focus();
 }
 
 // ---------- Cuentas ----------
