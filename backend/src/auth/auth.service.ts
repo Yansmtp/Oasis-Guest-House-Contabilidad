@@ -64,6 +64,8 @@ export class AuthService {
         email: registerDto.email,
         name: registerDto.name,
         password: hashedPassword,
+        // Never let public registration inherit the database's administrative role.
+        role: 'WAREHOUSE',
       },
     });
 

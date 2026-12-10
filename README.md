@@ -4,6 +4,8 @@
 
 Sistema contable para administración de inventario con múltiples centros de costo y clientes.
 
+La web seguirá siendo la fuente compartida de datos. La app móvil (Android/iOS) se conectará a la misma API y base de datos, con inicio de sesión, permisos por rol y sincronización de inventario y movimientos. El siguiente paso es elegir una solución multiplataforma, definir el modo sin conexión y publicar la API bajo HTTPS.
+
 
 
 \## Características

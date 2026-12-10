@@ -29,12 +29,21 @@ export class MovementsController {
     @Query('clientId') clientId?: string,
     @Query('costCenterId') costCenterId?: string,
   ) {
+    const parsedPage = Number(page);
+    const parsedLimit = Number(limit);
+    if (!Number.isInteger(parsedPage) || parsedPage < 1) {
+      throw new BadRequestException('page debe ser un entero mayor que cero');
+    }
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+      throw new BadRequestException('limit debe ser un entero entre 1 y 100');
+    }
+
     const start = parseBusinessDate(startDate);
     const end = parseBusinessDate(endDate, true);
 
     return this.movementsService.findAll(
-      parseInt(page),
-      parseInt(limit),
+      parsedPage,
+      parsedLimit,
       search,
       start,
       end,

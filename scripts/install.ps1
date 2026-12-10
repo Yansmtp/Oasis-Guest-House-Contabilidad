@@ -1,16 +1,35 @@
 # install.ps1 - Instalación automática
 param(
-    [string]$dbPassword = "password",
+    [string]$dbPassword = "",
     [string]$dbHost = "localhost",
     [string]$dbPort = "5432",
     [string]$dbName = "inventario_db",
-    [string]$adminEmail = "admin@empresa.com",
-    [string]$adminPassword = "Admin123!",
+    [string]$adminEmail = "",
+    [string]$adminPassword = "",
     [string]$adminName = "Administrador"
 )
 
 $ErrorActionPreference = "Stop"
 $currentPath = Get-Location
+
+if (-not $adminEmail) { $adminEmail = Read-Host "Correo del administrador" }
+if (-not $adminPassword) {
+    $securePassword = Read-Host "Contraseña del administrador (mínimo 12 caracteres)" -AsSecureString
+    $credential = [PSCredential]::new("admin", $securePassword)
+    $adminPassword = $credential.GetNetworkCredential().Password
+}
+if ($adminPassword.Length -lt 12) { throw "La contraseña del administrador debe tener al menos 12 caracteres." }
+if (-not $dbPassword) {
+    $secureDbPassword = Read-Host "Contraseña de PostgreSQL" -AsSecureString
+    $dbCredential = [PSCredential]::new("postgres", $secureDbPassword)
+    $dbPassword = $dbCredential.GetNetworkCredential().Password
+}
+$adminPassword = $adminPassword.Replace("%", "%25").Replace("@", "%40").Replace(":", "%3A").Replace("/", "%2F").Replace("#", "%23").Replace("?", "%3F")
+$jwtBytes = New-Object byte[] 48
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($jwtBytes)
+$jwtSecret = [Convert]::ToBase64String($jwtBytes)
+$rng.Dispose()
 
 Write-Host "=== INSTALACIÓN AUTOMÁTICA ===" -ForegroundColor Cyan
 Write-Host "Este script instalará todas las dependencias y configurará la base de datos" -ForegroundColor Yellow
@@ -25,7 +44,7 @@ $envContent = @"
 DATABASE_URL="postgresql://postgres:$dbPassword@$dbHost:$dbPort/$dbName?schema=public"
 
 # JWT
-JWT_SECRET="inventario-secret-key-change-in-production-$(Get-Random -Minimum 100000 -Maximum 999999)"
+JWT_SECRET="$jwtSecret"
 
 # Server
 PORT=3000
@@ -65,64 +84,6 @@ Write-Host "   ✓ Logo placeholder creado" -ForegroundColor Green
 Write-Host "`n3. Creando scripts de utilidad..." -ForegroundColor Green
 Set-Location "$currentPath\scripts"
 
-# Script para crear usuario admin
-$adminScript = @"
-const { PrismaClient } = require('@prisma/client');
-const bcrypt = require('bcrypt');
-
-const prisma = new PrismaClient();
-
-async function createAdminUser() {
-  try {
-    // Verificar si ya existe el usuario
-    const existingUser = await prisma.user.findUnique({
-      where: { email: '$adminEmail' }
-    });
-
-    if (existingUser) {
-      console.log('⚠️  El usuario administrador ya existe');
-      console.log('   Email: $adminEmail');
-      return;
-    }
-
-    const hashedPassword = await bcrypt.hash('$adminPassword', 10);
-    
-    const adminUser = await prisma.user.create({
-      data: {
-        email: '$adminEmail',
-        password: hashedPassword,
-        name: '$adminName',
-        role: 'ADMIN',
-        isActive: true
-      }
-    });
-    
-    console.log('✅ USUARIO ADMINISTRADOR CREADO');
-    console.log('===============================');
-    console.log('Email: $adminEmail');
-    console.log('Contraseña: $adminPassword');
-    console.log('Nombre: $adminName');
-    console.log('Rol: ADMIN');
-    console.log('');
-    console.log('⚠️  IMPORTANTE: Cambia la contraseña después del primer acceso');
-    
-  } catch (error) {
-    console.error('❌ Error creando usuario:', error.message);
-    console.error('Asegúrate que:');
-    console.error('1. PostgreSQL esté corriendo en $dbHost:$dbPort');
-    console.error('2. La base de datos "$dbName" exista');
-    console.error('3. Las credenciales sean correctas');
-  } finally {
-    await prisma.\$disconnect();
-  }
-}
-
-createAdminUser();
-"@
-
-$adminScript | Out-File -FilePath "create-admin.js" -Encoding UTF8
-Write-Host "   ✓ Script create-admin.js creado" -ForegroundColor Green
-
 # Script de inicio
 $startScript = @"
 @echo off
@@ -139,15 +100,8 @@ echo.
 echo 3. Abriendo Frontend...
 start "" "$currentPath\frontend\index.html"
 echo.
-echo 4. Creando usuario administrador...
-cd /d "$currentPath\backend" && node ../scripts/create-admin.js
-echo.
-echo ========================================
-echo    ACCESO AL SISTEMA:
-echo    URL: file:///$currentPath/frontend/index.html
-echo    Email: $adminEmail
-echo    Contraseña: $adminPassword
-echo ========================================
+echo 4. Crea el administrador desde backend con npm run admin:create
+echo 5. Abre el frontend desde un servidor web HTTPS
 pause
 "@
 
@@ -158,6 +112,4 @@ Write-Host "`n✅ INSTALACIÓN COMPLETADA" -ForegroundColor Cyan
 Write-Host "`nPasos siguientes:" -ForegroundColor Yellow
 Write-Host "1. Asegúrate que PostgreSQL esté corriendo" -ForegroundColor White
 Write-Host "2. Ejecuta: .\scripts\start-system.bat" -ForegroundColor White
-Write-Host "3. Accede al sistema con:" -ForegroundColor White
-Write-Host "   Email: $adminEmail" -ForegroundColor Green
-Write-Host "   Contraseña: $adminPassword" -ForegroundColor Green
+Write-Host "3. Crea el administrador con npm run admin:create en backend" -ForegroundColor White

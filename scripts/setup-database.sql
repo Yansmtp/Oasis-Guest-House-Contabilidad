@@ -17,7 +17,8 @@ CREATE DATABASE inventario_casa_renta
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Crear usuario administrador (ajusta la contraseña)
-CREATE USER inventario_admin WITH PASSWORD 'admin123';
+-- Define una contraseña propia; no reutilices una credencial de ejemplo.
+CREATE USER inventario_admin WITH PASSWORD 'CAMBIA_ESTA_CLAVE_SEGURA';
 GRANT ALL PRIVILEGES ON DATABASE inventario_casa_renta TO inventario_admin;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO inventario_admin;
 GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO inventario_admin;
