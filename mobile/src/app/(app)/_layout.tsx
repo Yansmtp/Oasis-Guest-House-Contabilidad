@@ -11,6 +11,7 @@ export default function AppLayout() {
     >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="movement/new" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="product/new" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

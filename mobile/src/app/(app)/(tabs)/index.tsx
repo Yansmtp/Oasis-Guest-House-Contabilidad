@@ -102,6 +102,7 @@ export default function InventoryScreen() {
     );
   };
   const canWriteInventory = ['ADMIN', 'WAREHOUSE', 'USER'].includes(user?.role.toUpperCase() || '');
+  const canCreateProducts = ['ADMIN', 'WAREHOUSE', 'USER'].includes(user?.role.toUpperCase() || '');
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -122,7 +123,12 @@ export default function InventoryScreen() {
 
       <View style={styles.content}>
         {canWriteInventory ? (
-          <Button onPress={() => router.push('/movement/new')} title="Registrar movimiento" />
+          <View style={styles.actions}>
+            {canCreateProducts ? (
+              <Button onPress={() => router.push('/product/new')} title="Crear producto" />
+            ) : null}
+            <Button onPress={() => router.push('/movement/new')} title="Registrar movimiento" />
+          </View>
         ) : (
           <Notice message="Este perfil tiene acceso de consulta." tone="info" />
         )}
@@ -198,6 +204,7 @@ const styles = StyleSheet.create({
   signOut: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
   signOutText: { color: colors.primary, fontSize: 14, fontWeight: '600' },
   content: { flex: 1, gap: spacing.md, paddingHorizontal: spacing.lg },
+  actions: { gap: spacing.sm },
   search: {
     minHeight: 48,
     borderRadius: radii.control,

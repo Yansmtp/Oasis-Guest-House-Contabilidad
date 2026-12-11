@@ -16,11 +16,12 @@ The API base URL is bundled into the app and is not a secret. Do not put credent
 
 - Sign in with an existing web account.
 - Browse and search active products and current stock.
+- Administrators and warehouse users can create products.
 - Review recent movements.
 - Submit an entry or exit with product details, supplier or cost center, and the accounting counterpart when required.
 - Non-admin submissions remain pending approval, matching the API's existing workflow.
 
-This first version requires a network connection. Offline writes, barcode scanning, store signing, and publishing are not configured yet. iOS simulator builds require macOS; cloud iOS builds can be configured later through Expo's build service.
+This first version requires a network connection. It intentionally includes only inventory and movement workflows; client, cost center, report, accounting, company, and user administration remain in the web application. Offline writes, barcode scanning, store signing, and publishing are not configured yet. iOS simulator builds require macOS; cloud iOS builds can be configured later through Expo's build service.
 
 ## Build APK and IPA
 

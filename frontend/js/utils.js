@@ -265,6 +265,7 @@ function getUserRole() {
 }
 function isWarehouse() { return getUserRole() === 'WAREHOUSE'; }
 function isViewer() { return getUserRole() === 'VIEWER'; }
+function canCreateProducts() { return isAdmin() || isWarehouse(); }
 
 function formatNumber(number) {
     return new Intl.NumberFormat('es-ES', {

@@ -79,6 +79,7 @@ function applyRoleVisibility() {
     const roleLabel = document.getElementById('user-role-label');
     if (roleLabel) roleLabel.textContent = ({ ADMIN: 'Administrador', WAREHOUSE: 'Almacén', VIEWER: 'Solo lectura' })[role] || 'Usuario';
     document.querySelectorAll('.admin-only').forEach(el => { el.style.display = isAdmin() ? '' : 'none'; });
+    document.querySelectorAll('.product-create-only').forEach(el => { el.style.display = canCreateProducts() ? '' : 'none'; });
     document.querySelectorAll('[data-role-admin-only="true"]').forEach(el => { el.style.display = isAdmin() ? '' : 'none'; });
     document.querySelectorAll('.warehouse-admin-link').forEach(el => { el.style.display = isWarehouse() ? 'none' : ''; });
     document.querySelectorAll('.movement-create-only').forEach(el => { el.style.display = isViewer() ? 'none' : ''; });
